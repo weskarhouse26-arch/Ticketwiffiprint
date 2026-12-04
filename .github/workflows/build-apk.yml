@@ -1,36 +1,62 @@
-# This is a basic workflow to help you get started with Actions
+1 de 36
+(sin asunto)
+Recibidos
 
-name: CI
+Jose Alberto Segura Ibañez <seguraibanezj@gmail.com>
+3:17 p.m. (hace 0 minutos)
+para mí
 
-# Controls when the workflow will run
+Parece que este mensaje está en inglés
+name: Build Android APK
+
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [ main, master ]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
   build:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Locate project directory
+        id: locate
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          if [ -f "settings.gradle.kts" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "TicketWifiPrint/settings.gradle.kts" ]; then
+            echo "dir=TicketWifiPrint" >> "$GITHUB_OUTPUT"
+          else
+            echo "No se encontro settings.gradle.kts" >&2
+            ls -la
+            exit 1
+          fi
+
+      - name: Run unit tests
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle testDebugUnitTest
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TicketWifiPrint-debug-apk
+          path: ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
